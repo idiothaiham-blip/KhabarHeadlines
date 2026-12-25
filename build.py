@@ -1,6 +1,6 @@
-import html, os, urllib.request
+import html, json, os, urllib.request
 import xml.etree.ElementTree as ET
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 
 FEED = "https://www.panthalassanews.com/feed/"
@@ -32,10 +32,99 @@ def render(xml):
             '<h1>Khabar Headlines</h1><p>Headline reader. Poori khabar panthalassanews.com par padhein.</p>'
             + "".join(cards) + '</body></html>')
 
-if __name__ == "__main__":
-    req = urllib.request.Request(FEED, headers={"User-Agent": "KhabarHeadlines/1.0"})
+SITE = "https://www.panthalassanews.com/"
+SITEMAP = SITE + "news-sitemap.xml"
+PUBLISHED = "https://idiothaiham-blip.github.io/KhabarHeadlines/news.json"
+NS = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9",
+      "n": "http://www.google.com/schemas/sitemap-news/0.9",
+      "i": "http://www.google.com/schemas/sitemap-image/1.1"}
+NAMES = {"entertainment": "मनोरंजन", "local-news": "लोकल", "crime": "क्राइम", "latest": "ताज़ा",
+         "gold-silver-rate": "सोना-चांदी", "breaking-news-2": "ब्रेकिंग", "finance": "फाइनेंस",
+         "automobile-2": "ऑटोमोबाइल", "tourist-places": "पर्यटन", "jobs": "नौकरी", "religion": "धर्म",
+         "cricket": "क्रिकेट", "lifestyle": "लाइफस्टाइल", "education": "शिक्षा", "politics": "राजनीति",
+         "jharkhand": "झारखंड", "international": "विदेश", "bhojpuri": "भोजपुरी"}
+
+
+def entry(link, title, date, image="", text=""):
+    slug = link[len(SITE):].split("/")[0]
+    return {"link": link, "title": title.strip(), "pubDate": date, "thumbnail": image,
+            "description": text, "categories": [NAMES.get(slug, slug.replace("-", " ").title())]}
+
+
+def from_rss(xml):
+    out = []
+    for item in ET.fromstring(xml).iter("item"):
+        link = (item.findtext("link") or "").strip()
+        try:
+            date = parsedate_to_datetime(item.findtext("pubDate")).isoformat()
+        except (TypeError, ValueError):
+            continue
+        media = item.find("{http://search.yahoo.com/mrss/}content")
+        image = media.get("url", "") if media is not None else ""
+        if link.startswith(SITE):
+            out.append(entry(link, item.findtext("title") or "", date, image,
+                             (item.findtext("description") or "")[:600]))
+    return out
+
+
+def from_sitemap(xml):
+    out = []
+    for url in ET.fromstring(xml).findall("s:url", NS):
+        link = (url.findtext("s:loc", "", NS)).strip()
+        title = url.findtext("n:news/n:title", "", NS)
+        date = url.findtext("n:news/n:publication_date", "", NS).strip()
+        if link.startswith(SITE) and title and date:
+            out.append(entry(link, title, date, url.findtext("i:image/i:loc", "", NS).strip()))
+    return out
+
+
+def merge(*lists, per_category=20):
+    seen = {}
+    for items in lists:  # later lists win, but never erase a value with an empty one
+        for item in items:
+            seen[item["link"]] = {**seen.get(item["link"], {}), **{k: v for k, v in item.items() if v}}
+
+    def stamp(item):
+        try:
+            d = datetime.fromisoformat(item["pubDate"].replace("Z", "+00:00"))
+        except ValueError:
+            return 0
+        return (d if d.tzinfo else d.replace(tzinfo=IST)).timestamp()
+
+    count, out = {}, []
+    for item in sorted(seen.values(), key=stamp, reverse=True):
+        cat = item["categories"][0]
+        count[cat] = count.get(cat, 0) + 1
+        if count[cat] <= per_category:
+            out.append(item)
+    return out
+
+
+def get(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "KhabarHeadlines/1.0"})
     with urllib.request.urlopen(req, timeout=30) as r:
-        page = render(r.read())
+        return r.read()
+
+
+def attempt(url, parse):
+    try:
+        items = parse(get(url))
+        print(url, len(items))
+        return items
+    except Exception as error:  # one failing source must not stop the others
+        print("Skipped", url, error)
+        return []
+
+
+if __name__ == "__main__":
+    old = attempt(PUBLISHED, json.loads)
+    sitemap = attempt(SITEMAP, from_sitemap)
+    feed = get(FEED)
+    page = render(feed)
+    news = merge(old, sitemap, from_rss(feed))
+    print("Total", len(news))
     os.makedirs("public", exist_ok=True)
     with open("public/index.html", "w", encoding="utf-8") as f:
         f.write(page)
+    with open("public/news.json", "w", encoding="utf-8") as f:
+        json.dump(news, f, ensure_ascii=False)
