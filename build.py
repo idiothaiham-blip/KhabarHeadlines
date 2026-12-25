@@ -26,6 +26,7 @@ def render(xml):
         raise SystemExit("Feed mein koi article nahi mila")
     return ('<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            '<meta name="google-site-verification" content="3FpLwGGQkCwTyadw36JbuolYVeLEg1smlzgbrBzkKkQ" />'
             '<title>Khabar Headlines</title><style>'
             'body{font-family:system-ui,sans-serif;max-width:700px;margin:auto;padding:16px;background:#f5f3ee}'
             'article{background:#fff;padding:12px;margin:12px 0;border-radius:8px;border-left:4px solid #14532d}'
