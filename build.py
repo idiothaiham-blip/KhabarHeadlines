@@ -1,4 +1,4 @@
-import html, json, os, re, urllib.request
+import html, json, os, re, urllib.error, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -134,7 +134,7 @@ def from_date_pages(known, days=7, limit=120):
     return out
 
 
-def merge(*lists, per_category=40, total=300):
+def merge(*lists, total=1000):
     seen = {}
     for items in lists:  # later lists win, but never erase a value with an empty one
         for item in items:
@@ -147,19 +147,24 @@ def merge(*lists, per_category=40, total=300):
             return 0
         return (d if d.tzinfo else d.replace(tzinfo=IST)).timestamp()
 
-    count, out = {}, []
-    for item in sorted(seen.values(), key=stamp, reverse=True):
-        cat = item["categories"][0]
-        count[cat] = count.get(cat, 0) + 1
-        if count[cat] <= per_category:
-            out.append(item)
-    return out[:total]
+    ordered = sorted(seen.values(), key=stamp, reverse=True)[:total]
+    return [{**i, "description": i.get("description", "")[:300]} for i in ordered]
 
 
 def get(url):
     req = urllib.request.Request(url, headers={"User-Agent": "KhabarHeadlines/1.0"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.read()
+
+
+def published():
+    """Saved articles. Stop the run on any error but "not there yet", so the archive is never overwritten."""
+    try:
+        return json.loads(get(PUBLISHED))
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return []
+        raise
 
 
 def attempt(url, parse):
@@ -173,7 +178,8 @@ def attempt(url, parse):
 
 
 if __name__ == "__main__":
-    old = attempt(PUBLISHED, json.loads)
+    old = published()
+    print("Saved", len(old))
     sitemap = attempt(SITEMAP, from_sitemap)
     feed = get(FEED)
     page = render(feed)
