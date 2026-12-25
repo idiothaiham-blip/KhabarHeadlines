@@ -1,7 +1,8 @@
-import html, json, os, urllib.request
+import html, json, os, re, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
+from html.parser import HTMLParser
 
 FEED = "https://www.panthalassanews.com/feed/"
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -78,7 +79,62 @@ def from_sitemap(xml):
     return out
 
 
-def merge(*lists, per_category=20):
+ARTICLE = re.compile(r'href=["\'](?:https://www\.panthalassanews\.com)?/([a-z0-9-]+)/([a-z0-9-]{15,})/?["\']')
+NOT_NEWS = {"tag", "locations", "location", "date", "editor", "celeb", "filmography", "assets"}
+
+
+class Meta(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.tags = {}
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        key = a.get("property") or a.get("name")
+        if tag == "meta" and key and a.get("content"):
+            self.tags.setdefault(key, a["content"])
+
+
+def from_article(link, page, day):
+    meta = Meta()
+    meta.feed(page)
+    t = meta.tags
+    found = re.search(r'"datePublished"\s*:\s*"([^"]+)"', page)
+    date = t.get("article:published_time") or (found.group(1) if found else day + "T00:00:00+05:30")
+    title = t.get("og:title", "").strip()
+    if not title:
+        return None
+    return entry(link, title, date, t.get("og:image", ""), t.get("og:description", "")[:300])
+
+
+def from_date_pages(known, days=7, limit=120):
+    out, seen = [], set(known)
+    today = datetime.now(IST).date()
+    for back in range(days):
+        day = (today - timedelta(days=back)).isoformat()
+        try:
+            page = get(SITE + "date/" + day).decode("utf-8", "replace")
+        except Exception as error:
+            print("Skipped date page", day, error)
+            continue
+        links = [SITE + c + "/" + slug for c, slug in ARTICLE.findall(page) if c not in NOT_NEWS]
+        print("Date page", day, "links", len(links))
+        for link in links:
+            if link in seen or link + "/" in seen or len(out) >= limit:
+                continue
+            seen.add(link)
+            try:
+                item = from_article(link, get(link).decode("utf-8", "replace"), day)
+            except Exception as error:
+                print("Skipped", link, error)
+                continue
+            if item:
+                out.append(item)
+    print("From date pages", len(out))
+    return out
+
+
+def merge(*lists, per_category=40, total=300):
     seen = {}
     for items in lists:  # later lists win, but never erase a value with an empty one
         for item in items:
@@ -97,7 +153,7 @@ def merge(*lists, per_category=20):
         count[cat] = count.get(cat, 0) + 1
         if count[cat] <= per_category:
             out.append(item)
-    return out
+    return out[:total]
 
 
 def get(url):
@@ -121,7 +177,9 @@ if __name__ == "__main__":
     sitemap = attempt(SITEMAP, from_sitemap)
     feed = get(FEED)
     page = render(feed)
-    news = merge(old, sitemap, from_rss(feed))
+    rss = from_rss(feed)
+    known = [i["link"].rstrip("/") for i in old + sitemap + rss]
+    news = merge(old, from_date_pages(known), sitemap, rss)
     print("Total", len(news))
     os.makedirs("public", exist_ok=True)
     with open("public/index.html", "w", encoding="utf-8") as f:
