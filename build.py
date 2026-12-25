@@ -237,9 +237,8 @@ if __name__ == "__main__":
     old = published()
     print("Saved", len(old))
     sitemap = attempt(SITEMAP, from_sitemap)
-    feed = get(FEED)
-    rss = from_rss(feed)
-    known = [i["link"].rstrip("/") for i in old + sitemap + rss]
+    rss = attempt(FEED, from_rss)
+    known = [i["link"].rstrip("/") for i in old + rss if i.get("description")]
     news = merge(old, from_date_pages(known), sitemap, rss)
     print("Total", len(news))
     page = render(news)
