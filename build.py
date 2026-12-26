@@ -1,4 +1,4 @@
-import hashlib, html, json, os, re, urllib.error, urllib.request
+import hashlib, html, json, os, re, urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -51,6 +51,13 @@ SCRIPT = '''
     document.getElementById("none").hidden = found > 0;
   }
   if (box) box.oninput = show;
+  var params = new URLSearchParams(location.search);
+  if (box) {
+    box.value = params.get("q") || "";
+    cat = params.get("cat") || "";
+    buttons.forEach(function (x) { x.classList.toggle("on", x.dataset.cat === cat); });
+    show();
+  }
   buttons.forEach(function (b) {
     b.onclick = function () {
       cat = b.dataset.cat;
@@ -79,6 +86,67 @@ def details(item):
 def excerpt(item, length=220):
     text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", item.get("description", ""))).split())
     return text if len(text) <= length else text[:length].rsplit(" ", 1)[0] + "..."
+
+
+SOURCE_ID = HOME + "#organization"
+ME = {"@type": "Organization", "@id": BASE + "#organization", "name": "Anaya Media", "url": BASE}
+SITE_NODE = {"@type": "WebSite", "@id": BASE + "#website", "name": "Anaya Media", "url": BASE,
+             "inLanguage": "hi-IN", "publisher": {"@id": ME["@id"]},
+             "potentialAction": {"@type": "SearchAction", "target": BASE + "?q={search_term_string}",
+                                 "query-input": "required name=search_term_string"}}
+SOURCE_ORG = {
+    "@type": "NewsMediaOrganization", "@id": SOURCE_ID, "name": "Panthalassa News", "url": HOME,
+    "logo": {"@type": "ImageObject", "url": HOME + "assets/images/logo.webp"},
+    "sameAs": ["https://www.facebook.com/PanthalassaNews", "https://x.com/panthalassanews",
+               "https://www.instagram.com/panthalassanews/", "https://www.youtube.com/@PanthalassaNews"],
+    "address": {"@type": "PostalAddress", "addressLocality": "Aurangabad", "addressRegion": "Bihar",
+                "postalCode": "824101", "addressCountry": "IN"},
+    "contactPoint": {"@type": "ContactPoint", "contactType": "editorial",
+                     "email": "info@panthalassa.in", "telephone": "+91-9898369388"}}
+
+
+def json_ld(*nodes):
+    data = json.dumps({"@context": "https://schema.org", "@graph": list(nodes)}, ensure_ascii=False)
+    return '<script type="application/ld+json">' + data.replace("<", "\\u003c") + '</script>'
+
+
+def crumbs(url, *steps):
+    return {"@type": "BreadcrumbList", "@id": url + "#breadcrumb", "itemListElement": [
+        {"@type": "ListItem", "position": n, "name": name, "item": link}
+        for n, (name, link) in enumerate(steps, 1)]}
+
+
+def home_schema(news):
+    page = {"@type": "CollectionPage", "@id": BASE + "#webpage", "url": BASE,
+            "name": "Anaya Media: आज की ताज़ा खबरें",
+            "description": "आज की ताज़ा खबरें। पूरी खबर Panthalassa News पर पढ़ें।",
+            "inLanguage": "hi-IN", "isPartOf": {"@id": SITE_NODE["@id"]},
+            "about": {"@id": ME["@id"]}, "breadcrumb": {"@id": BASE + "#breadcrumb"},
+            "mainEntity": {"@type": "ItemList", "numberOfItems": len(news), "itemListElement": [
+                {"@type": "ListItem", "position": n, "url": f"{BASE}n/{slug(i)}.html", "name": i["title"]}
+                for n, i in enumerate(news, 1)]}}
+    return json_ld(ME, SITE_NODE, SOURCE_ORG, page, crumbs(BASE, ("Home", BASE)))
+
+
+def article_schema(item):
+    url = f"{BASE}n/{slug(item)}.html"
+    _, image = details(item)
+    category, title, text = item["categories"][0], item["title"], excerpt(item)
+    page = {"@type": "WebPage", "@id": url + "#webpage", "url": url, "name": title,
+            "description": text, "inLanguage": "hi-IN", "isPartOf": {"@id": SITE_NODE["@id"]},
+            "breadcrumb": {"@id": url + "#breadcrumb"},
+            "speakable": {"@type": "SpeakableSpecification", "cssSelector": ["article h1", "article p"]}}
+    article = {"@type": "NewsArticle", "@id": url + "#article", "url": url,
+               "mainEntityOfPage": {"@id": page["@id"]}, "headline": title, "description": text,
+               "inLanguage": "hi-IN", "articleSection": category, "keywords": category,
+               "datePublished": item["pubDate"], "isBasedOn": item["link"],
+               "author": {"@type": "Organization", "name": "Panthalassa Team",
+                          "url": HOME + "news/editor/panthalassa-team"},
+               "publisher": {"@id": ME["@id"]}, "sourceOrganization": {"@id": SOURCE_ID}}
+    if image:
+        article["image"] = [image]
+    trail = crumbs(url, ("Home", BASE), (category, BASE + "?cat=" + urllib.parse.quote(category)), (title, url))
+    return json_ld(ME, SITE_NODE, SOURCE_ORG, page, article, trail)
 
 
 def layout(title, head, header, body):
@@ -112,8 +180,7 @@ def render(news, shown=100):
             '<meta name="robots" content="index, follow, max-image-preview:large">'
             '<meta property="og:type" content="website"><meta property="og:title" content="Anaya Media: आज की ताज़ा खबरें">'
             f'<meta property="og:url" content="{BASE}">'
-            '<script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage",'
-            f'"name":"Anaya Media: आज की ताज़ा खबरें","url":"{BASE}","inLanguage":"hi-IN"}}</script>')
+            + home_schema(news))
     header = ('<h1 class="logo">Anaya Media</h1>'
               f'<a href="{HOME}" {NEW}><b>Panthalassa News</b></a>'
               '<input id="search" type="search" placeholder="खबर खोजें" aria-label="Khabar khojein">')
@@ -132,7 +199,7 @@ def preview(item):
     title, text, link = esc(item["title"]), esc(excerpt(item)), esc(item["link"])
     picture = f'<img src="{esc(image)}" alt="">' if image else ""
     # canonical points to the original, so these short pages don't compete with it
-    head = f'<link rel="canonical" href="{link}"><meta name="description" content="{text}">'
+    head = f'<link rel="canonical" href="{link}"><meta name="description" content="{text}">' + article_schema(item)
     header = f'<a class="logo" href="../" {NEW}>Anaya Media</a>'
     body = (f'<article><small class="tag">{esc(item["categories"][0])}</small><h1>{title}</h1>'
             f'<small>{date} | Source: Panthalassa News</small>{picture}<p>{text}</p>'
