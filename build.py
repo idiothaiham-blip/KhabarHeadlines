@@ -370,7 +370,9 @@ def merge(*lists, total=1000):
         return (d if d.tzinfo else d.replace(tzinfo=IST)).timestamp()
 
     ordered = sorted(seen.values(), key=stamp, reverse=True)[:total]
-    return [{**i, "description": i.get("description", "")[:300]} for i in ordered]
+    # feeds send quotes as codes like &#039; ; decode them, saved articles included
+    return [{**i, "title": html.unescape(html.unescape(i["title"])),
+             "description": i.get("description", "")[:300]} for i in ordered]
 
 
 def get(url):
