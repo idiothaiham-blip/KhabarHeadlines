@@ -120,7 +120,9 @@ def render(news, shown=100):
     body = ('<p>Anaya Media पर देश, बिहार, झारखंड, क्राइम, नौकरी, शिक्षा और मनोरंजन की ताज़ा सुर्खियां एक जगह पढ़ें। '
             'हर खबर का छोटा सार यहां है और पूरी खबर Panthalassa News पर।</p>'
             f'<nav><button type="button" class="on" data-cat="">सभी</button>{buttons}</nav>'
-            f'<div class="cards">{"".join(cards)}</div><p id="none" hidden>Koi khabar nahi mili.</p>')
+            f'<div class="cards">{"".join(cards)}</div><p id="none" hidden>Koi khabar nahi mili.</p>'
+            f'<p>ज़रूर पढ़ें: <a href="{HOME}technology/whatsapp-username-feature-update-no-phone-number-chat" {NEW}>'
+            '<u>WhatsApp Username Feature: अब नंबर शेयर किए बिना करें चैट</u></a></p>')
     return layout("Anaya Media: आज की ताज़ा खबरें", head, header, body)
 
 
