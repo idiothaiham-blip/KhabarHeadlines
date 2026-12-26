@@ -88,14 +88,14 @@ def excerpt(item, length=220):
     return text if len(text) <= length else text[:length].rsplit(" ", 1)[0] + "..."
 
 
-SOURCE_ID = HOME + "#organization"
-ME = {"@type": "Organization", "@id": BASE + "#organization", "name": "Anaya Media", "url": BASE}
-SITE_NODE = {"@type": "WebSite", "@id": BASE + "#website", "name": "Anaya Media", "url": BASE,
-             "inLanguage": "hi-IN", "publisher": {"@id": ME["@id"]},
+ME = {"@type": "Organization", "name": "Anaya Media", "url": BASE}
+SITE_REF = {"@type": "WebSite", "name": "Anaya Media", "url": BASE}
+SITE_NODE = {**SITE_REF, "inLanguage": "hi-IN", "publisher": ME,
              "potentialAction": {"@type": "SearchAction", "target": BASE + "?q={search_term_string}",
                                  "query-input": "required name=search_term_string"}}
+SOURCE_REF = {"@type": "Organization", "name": "Panthalassa News", "url": HOME}
 SOURCE_ORG = {
-    "@type": "NewsMediaOrganization", "@id": SOURCE_ID, "name": "Panthalassa News", "url": HOME,
+    "@type": "NewsMediaOrganization", "name": "Panthalassa News", "url": HOME,
     "logo": {"@type": "ImageObject", "url": HOME + "assets/images/logo.webp"},
     "sameAs": ["https://www.facebook.com/PanthalassaNews", "https://x.com/panthalassanews",
                "https://www.instagram.com/panthalassanews/", "https://www.youtube.com/@PanthalassaNews"],
@@ -106,47 +106,53 @@ SOURCE_ORG = {
 
 
 def json_ld(*nodes):
-    data = json.dumps({"@context": "https://schema.org", "@graph": list(nodes)}, ensure_ascii=False)
-    return '<script type="application/ld+json">' + data.replace("<", "\\u003c") + '</script>'
+    """One script per schema, so validators list each type separately."""
+    out = ""
+    for node in nodes:
+        data = json.dumps({"@context": "https://schema.org", **node}, ensure_ascii=False)
+        out += '<script type="application/ld+json">' + data.replace("<", "\\u003c") + '</script>'
+    return out
 
 
 def crumbs(url, *steps):
-    return {"@type": "BreadcrumbList", "@id": url + "#breadcrumb", "itemListElement": [
+    return {"@type": "BreadcrumbList", "itemListElement": [
         {"@type": "ListItem", "position": n, "name": name, "item": link}
         for n, (name, link) in enumerate(steps, 1)]}
 
 
 def home_schema(news):
-    page = {"@type": "CollectionPage", "@id": BASE + "#webpage", "url": BASE,
+    page = {"@type": "CollectionPage", "url": BASE,
             "name": "Anaya Media: आज की ताज़ा खबरें",
             "description": "आज की ताज़ा खबरें। पूरी खबर Panthalassa News पर पढ़ें।",
-            "inLanguage": "hi-IN", "isPartOf": {"@id": SITE_NODE["@id"]},
-            "about": {"@id": ME["@id"]}, "breadcrumb": {"@id": BASE + "#breadcrumb"},
+            "inLanguage": "hi-IN", "isPartOf": SITE_REF, "about": ME,
             "mainEntity": {"@type": "ItemList", "numberOfItems": len(news), "itemListElement": [
                 {"@type": "ListItem", "position": n, "url": f"{BASE}n/{slug(i)}.html", "name": i["title"]}
                 for n, i in enumerate(news, 1)]}}
-    return json_ld(ME, SITE_NODE, SOURCE_ORG, page, crumbs(BASE, ("Home", BASE)))
+    return json_ld(SITE_NODE, SOURCE_ORG, page, crumbs(BASE, ("Home", BASE)))
 
 
 def article_schema(item):
     url = f"{BASE}n/{slug(item)}.html"
     _, image = details(item)
     category, title, text = item["categories"][0], item["title"], excerpt(item)
-    page = {"@type": "WebPage", "@id": url + "#webpage", "url": url, "name": title,
-            "description": text, "inLanguage": "hi-IN", "isPartOf": {"@id": SITE_NODE["@id"]},
-            "breadcrumb": {"@id": url + "#breadcrumb"},
+    page = {"@type": "WebPage", "url": url, "name": title,
+            "description": text, "inLanguage": "hi-IN", "isPartOf": SITE_REF,
             "speakable": {"@type": "SpeakableSpecification", "cssSelector": ["article h1", "article p"]}}
-    article = {"@type": "NewsArticle", "@id": url + "#article", "url": url,
-               "mainEntityOfPage": {"@id": page["@id"]}, "headline": title, "description": text,
+    article = {"@type": "NewsArticle", "url": url,
+               "mainEntityOfPage": url, "headline": title, "description": text,
                "inLanguage": "hi-IN", "articleSection": category, "keywords": category,
                "datePublished": item["pubDate"], "isBasedOn": item["link"],
                "author": {"@type": "Organization", "name": "Panthalassa Team",
                           "url": HOME + "news/editor/panthalassa-team"},
-               "publisher": {"@id": ME["@id"]}, "sourceOrganization": {"@id": SOURCE_ID}}
+               "publisher": ME, "sourceOrganization": SOURCE_REF}
     if image:
         article["image"] = [image]
     trail = crumbs(url, ("Home", BASE), (category, BASE + "?cat=" + urllib.parse.quote(category)), (title, url))
-    return json_ld(ME, SITE_NODE, SOURCE_ORG, page, article, trail)
+    author = article["author"]
+    profile = {"@type": "ProfilePage", "mainEntity": author,
+               "hasPart": {"@type": "Article", "headline": title, "url": url,
+                           "datePublished": item["pubDate"], "author": author}}
+    return json_ld(page, SOURCE_ORG, article, trail, profile, SITE_NODE)
 
 
 def layout(title, head, header, body):
