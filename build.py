@@ -148,6 +148,29 @@ def sitemap_xml(news):
             f'<url><loc>{BASE}</loc><lastmod>{day}</lastmod></url></urlset>')
 
 
+def news_sitemap_xml(news, now=None):
+    """Google News format: only articles from the last 2 days, at most 1000."""
+    now = now or datetime.now(IST)
+    urls = []
+    for item in news:
+        try:
+            date = datetime.fromisoformat(item["pubDate"].replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if not date.tzinfo:
+            date = date.replace(tzinfo=IST)
+        if now - date > timedelta(days=2):
+            continue
+        urls.append(f'<url><loc>{BASE}n/{slug(item)}.html</loc><news:news>'
+                    '<news:publication><news:name>Anaya Media</news:name><news:language>hi</news:language></news:publication>'
+                    f'<news:publication_date>{date.isoformat(timespec="seconds")}</news:publication_date>'
+                    f'<news:title>{html.escape(item["title"])}</news:title></news:news></url>')
+    return ('<?xml version="1.0" encoding="UTF-8"?>'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+            'xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">'
+            f'{"".join(urls[:1000])}</urlset>')
+
+
 def add_text(news, limit=80):
     """Fetch the short description for articles that came without one (sitemap entries)."""
     for item in [i for i in news if not i.get("description")][:limit]:
@@ -323,5 +346,7 @@ if __name__ == "__main__":
             f.write(preview(item))
     with open("public/sitemap.xml", "w", encoding="utf-8") as f:
         f.write(sitemap_xml(news))
+    with open("public/news-sitemap.xml", "w", encoding="utf-8") as f:
+        f.write(news_sitemap_xml(news))
     with open("public/news.json", "w", encoding="utf-8") as f:
         json.dump(news, f, ensure_ascii=False)
