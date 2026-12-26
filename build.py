@@ -131,6 +131,14 @@ def preview(item):
     return layout(item["title"], head, header, body)
 
 
+def sitemap_xml(news):
+    """Only the home page: the preview pages name Panthalassa News as canonical, so they are left out."""
+    day = news[0]["pubDate"][:10]
+    return ('<?xml version="1.0" encoding="UTF-8"?>'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+            f'<url><loc>{BASE}</loc><lastmod>{day}</lastmod></url></urlset>')
+
+
 def add_text(news, limit=80):
     """Fetch the short description for articles that came without one (sitemap entries)."""
     for item in [i for i in news if not i.get("description")][:limit]:
@@ -304,5 +312,7 @@ if __name__ == "__main__":
     for item in news:
         with open(f"public/n/{slug(item)}.html", "w", encoding="utf-8") as f:
             f.write(preview(item))
+    with open("public/sitemap.xml", "w", encoding="utf-8") as f:
+        f.write(sitemap_xml(news))
     with open("public/news.json", "w", encoding="utf-8") as f:
         json.dump(news, f, ensure_ascii=False)
