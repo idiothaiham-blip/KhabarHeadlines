@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 
-FEED = "https://www.panthalassanews.com/feed/"
+FEED = "https://www.panthalassanews.com/rss/"
 IST = timezone(timedelta(hours=5, minutes=30))
 
 CSS = '''
