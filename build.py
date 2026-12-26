@@ -108,11 +108,18 @@ def render(news, shown=100):
                       for c in dict.fromkeys(i["categories"][0] for i in news))
     head = ('<meta name="google-site-verification" content="3FpLwGGQkCwTyadw36JbuolYVeLEg1smlzgbrBzkKkQ" />'
             '<meta name="description" content="आज की ताज़ा खबरें। पूरी खबर Panthalassa News पर पढ़ें।">'
-            f'<link rel="canonical" href="{BASE}">')
+            f'<link rel="canonical" href="{BASE}">'
+            '<meta name="robots" content="index, follow, max-image-preview:large">'
+            '<meta property="og:type" content="website"><meta property="og:title" content="Anaya Media: आज की ताज़ा खबरें">'
+            f'<meta property="og:url" content="{BASE}">'
+            '<script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage",'
+            f'"name":"Anaya Media: आज की ताज़ा खबरें","url":"{BASE}","inLanguage":"hi-IN"}}</script>')
     header = ('<h1 class="logo">Anaya Media</h1>'
               f'<a href="{HOME}" {NEW}><b>Panthalassa News</b></a>'
               '<input id="search" type="search" placeholder="खबर खोजें" aria-label="Khabar khojein">')
-    body = (f'<nav><button type="button" class="on" data-cat="">सभी</button>{buttons}</nav>'
+    body = ('<p>Anaya Media पर देश, बिहार, झारखंड, क्राइम, नौकरी, शिक्षा और मनोरंजन की ताज़ा सुर्खियां एक जगह पढ़ें। '
+            'हर खबर का छोटा सार यहां है और पूरी खबर Panthalassa News पर।</p>'
+            f'<nav><button type="button" class="on" data-cat="">सभी</button>{buttons}</nav>'
             f'<div class="cards">{"".join(cards)}</div><p id="none" hidden>Koi khabar nahi mili.</p>')
     return layout("Anaya Media: आज की ताज़ा खबरें", head, header, body)
 
