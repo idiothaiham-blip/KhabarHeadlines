@@ -285,6 +285,16 @@ def news_sitemap_xml(news, now=None):
             f'{"".join(urls[:1000])}</urlset>')
 
 
+def new_urls(old, news, manual=False, limit=20):
+    """Article pages to report to Google: ones not published before. A manual run sends the newest 5."""
+    if manual:
+        picked = news[:5]
+    else:
+        seen = {i["link"] for i in old}
+        picked = [i for i in news if i["link"] not in seen][:limit]
+    return [f"{BASE}n/{slug(i)}.html" for i in picked]
+
+
 def add_text(news, limit=80):
     """Fetch the short description for articles that came without one (sitemap entries)."""
     for item in [i for i in news if not i.get("description")][:limit]:
@@ -453,6 +463,8 @@ if __name__ == "__main__":
     add_text(news)
     print("Without text", sum(not i.get("description") for i in news))
     page = render(news)
+    with open("new_urls.json", "w", encoding="utf-8") as f:
+        json.dump(new_urls(old, news, os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"), f)
     os.makedirs("public", exist_ok=True)
     with open("public/index.html", "w", encoding="utf-8") as f:
         f.write(page)
