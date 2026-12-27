@@ -199,7 +199,7 @@ def render(news, shown=100):
     return layout("Anaya Media: आज की ताज़ा खबरें", head, header, body)
 
 
-def related(item, news, count=6):
+def related(item, news, count=4):
     """Other articles for the foot of a page: same category first, then the newest."""
     others = [i for i in news if i["link"] != item["link"]]
     others.sort(key=lambda i: i["categories"][0] != item["categories"][0])  # stable: stays newest first
