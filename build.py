@@ -31,6 +31,10 @@ small{color:var(--mut)}.tag{color:var(--main);font-weight:700}
 body.dark .tag{color:#8cc4ff}
 article{max-width:720px;margin:20px auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
 article img{width:100%;border-radius:8px}
+article h1{font-size:clamp(21px,5.2vw,30px);line-height:1.4;margin:6px 0 10px}
+.meta{color:var(--mut);font-size:14px;margin:2px 0}.meta b{color:var(--main)}body.dark .meta b{color:#8cc4ff}
+.lead{font-size:18px;line-height:1.65;color:var(--mut);margin:12px 0 16px}
+figure{margin:0 0 16px}figure img{display:block}figcaption{color:var(--mut);font-size:13px;line-height:1.5;padding:6px 2px 0}
 .read{display:inline-block;background:var(--main);color:#fff;padding:12px 20px;border-radius:6px;font-weight:700}
 footer{text-align:center;color:var(--mut);padding:28px 14px}footer a{text-decoration:underline}
 '''
@@ -214,11 +218,22 @@ def related(item, news, count=4):
     return f'<section><h2>और खबरें पढ़ें</h2><div class="cards">{cards}</div></section>' if cards else ""
 
 
+def published_at(item):
+    """Like "Dec 26, 2026 05:56 pm IST"."""
+    try:
+        d = datetime.fromisoformat(item["pubDate"].replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    d = d.astimezone(IST) if d.tzinfo else d
+    return d.strftime("%b %d, %Y %I:%M ") + d.strftime("%p").lower() + " IST"
+
+
 def preview(item, news=()):
     esc = html.escape
     date, image = details(item)
     title, text, link = esc(item["title"]), esc(excerpt(item)), esc(item["link"])
-    picture = f'<img src="{esc(image)}" alt="{title}">' if image else ""
+    picture = (f'<figure><img src="{esc(image)}" alt="{title}">'
+               f'<figcaption>{title} (फोटो: Panthalassa News)</figcaption></figure>') if image else ""
     url = f"{BASE}n/{slug(item)}.html"
     summary = esc(excerpt(item, 160)) or title
     social = f'<meta property="og:image" content="{esc(image)}">' if image else ""
@@ -231,7 +246,9 @@ def preview(item, news=()):
     text = esc(excerpt(item, 300))
     header = f'<a class="logo" href="../" {NEW}>Anaya Media</a>'
     body = (f'<article><small class="tag">{esc(item["categories"][0])}</small><h1>{title}</h1>'
-            f'<small>{date} | Source: Panthalassa News</small>{picture}<p>{text}</p>'
+            f'<p class="meta">Written By: <b>Panthalassa Team</b></p>'
+            f'<p class="meta">Published : {published_at(item)} | Source: Panthalassa News</p>'
+            f'<p class="lead">{text}</p>{picture}'
             f'<a class="read" href="{link}" {NEW}>पूरी खबर पढ़ें</a></article>' + related(item, news))
     return layout(item["title"] + " | Anaya Media", head, header, body)
 
