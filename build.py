@@ -113,6 +113,9 @@ SOURCE_ORG = {
                      "email": "info@panthalassa.in", "telephone": "+91-9898369388"}}
 
 
+MDLINK = re.compile(r"\[([^\]\n]+)\]\((https://[^\s)]+)\)")  # [word](https://...)
+
+
 def own_articles(folder="articles"):
     """Own articles: one .md file each. Title first, optional श्रेणी: / फोटो: lines, a blank line, then the text."""
     out = []
@@ -139,7 +142,7 @@ def own_articles(folder="articles"):
         out.append({"own": True, "link": BASE + "own/" + urllib.parse.quote(name), "title": title,
                     "pubDate": date.astimezone(IST).isoformat(timespec="seconds"),
                     "thumbnail": image if image.startswith("https://") else "",
-                    "description": " ".join(html.escape(text).split()), "text": text,
+                    "description": " ".join(html.escape(MDLINK.sub(r"\1", text)).split()), "text": text,
                     "categories": [extra.get("श्रेणी") or "लेख"]})
     return out
 
@@ -314,7 +317,8 @@ def preview(item, news=()):
     text = esc(excerpt(item, 300))
     header = f'<a class="logo" href="../" {NEW}>Anaya Media</a>'
     if own:
-        paragraphs = "".join(f"<p>{esc(p).replace(chr(10), '<br>')}</p>"
+        paragraphs = "".join("<p>" + MDLINK.sub(r'<a href="\2" target="_blank" rel="noopener"><u>\1</u></a>',
+                                                esc(p)).replace(chr(10), "<br>") + "</p>"
                              for p in re.split(r"\n\s*\n", item["text"]))
         picture = f'<figure><img src="{esc(image)}" alt="{title}"></figure>' if image else ""
         body = (menu(news, "../", item["categories"][0]) + f'<article><small class="tag">{esc(item["categories"][0])}</small>'
