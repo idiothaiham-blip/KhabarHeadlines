@@ -20,15 +20,25 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Install Google auth
+        continue-on-error: true
+        run: pip install "google-auth>=2,<3" "requests>=2,<3"
+      - name: Get site verification tag
+        continue-on-error: true
+        env:
+          GOOGLE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
+        run: python3 site_verify.py token
       - run: python3 build.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
       - id: deploy
         uses: actions/deploy-pages@v4
-      - name: Install Google auth
+      - name: Verify service account as site owner
         continue-on-error: true
-        run: pip install "google-auth>=2,<3" "requests>=2,<3"
+        env:
+          GOOGLE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
+        run: python3 site_verify.py verify
       - name: Send new URLs to Google Indexing API
         continue-on-error: true
         env:
