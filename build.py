@@ -255,7 +255,8 @@ def preview(item, news=()):
     url = f"{BASE}n/{slug(item)}.html"
     summary = esc(excerpt(item, 160)) or title
     social = f'<meta property="og:image" content="{esc(image)}">' if image else ""
-    head = (f'<link rel="canonical" href="{url}"><meta name="description" content="{summary}">'
+    # canonical points to the original, so these short pages don't compete with it
+    head = (f'<link rel="canonical" href="{link}"><meta name="description" content="{summary}">'
             '<meta name="robots" content="index, follow, max-image-preview:large">'
             '<meta property="og:type" content="article"><meta property="og:site_name" content="Anaya Media">'
             f'<meta property="og:title" content="{title}"><meta property="og:description" content="{summary}">'
