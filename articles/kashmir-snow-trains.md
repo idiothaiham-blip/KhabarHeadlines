@@ -1,5 +1,6 @@
 Trains Keep Kashmir Connected as Heavy Snow Hits Roads and Flights
 श्रेणी: देश
+फोटो: https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSajv0jrDgk2jrJV01pFyD4fjfaz9prdYtgrVngRrlBdV61uxUfTWBM0oM&s=10
 
 Rail became a lifeline for the Kashmir Valley this weekend as heavy snowfall upset travel by road and air. Across Saturday and Sunday, Indian Railways was set to move upwards of 25,000 people.
 
