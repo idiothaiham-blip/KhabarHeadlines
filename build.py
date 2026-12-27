@@ -22,7 +22,8 @@ input,button{font:inherit;color:var(--fg);background:var(--card);border:1px soli
 button{cursor:pointer}
 nav{display:flex;gap:8px;overflow-x:auto;white-space:nowrap;padding:14px 0}
 nav .navlink{border:1px solid var(--line);border-radius:6px;padding:7px 12px;background:var(--card);font-weight:700}
-.bio img{aspect-ratio:auto;height:auto}
+.card.bio img{aspect-ratio:1/1;height:auto;object-fit:contain;background:var(--line)}
+nav a.on{background:var(--main);color:#fff;border-color:var(--main)}
 nav button.on{background:var(--main);color:#fff;border-color:var(--main)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;content-visibility:auto;contain-intrinsic-size:auto 340px}
@@ -221,6 +222,17 @@ BANNER = (f'<a class="ad" href="{CHANNEL}" {NEW}><small>विज्ञापन
           'alt="Panthalassa News का WhatsApp Channel फॉलो करें"></a>')
 
 
+def menu(news, root, active=""):
+    """Category links for pages other than the home page. root is the way back to it."""
+    esc = html.escape
+    links = [(root, "सभी", ""), (root + "biography.html", "Biography", "biography")]
+    links += [(f"{root}?cat={urllib.parse.quote(c)}", c, c)
+              for c in dict.fromkeys(i["categories"][0] for i in news[:100])]
+    return "<nav>" + "".join(
+        f'<a class="navlink{" on" if key and key == active else ""}" href="{esc(href)}">{esc(name)}</a>'
+        for href, name, key in links) + "</nav>"
+
+
 def related(item, news, count=4):
     """Other articles for the foot of a page: same category first, then the newest."""
     others = [i for i in news if i["link"] != item["link"]]
@@ -264,7 +276,7 @@ def preview(item, news=()):
             '<meta name="twitter:card" content="summary_large_image">') + article_schema(item)
     text = esc(excerpt(item, 300))
     header = f'<a class="logo" href="../" {NEW}>Anaya Media</a>'
-    body = (f'<article><small class="tag">{esc(item["categories"][0])}</small><h1>{title}</h1>'
+    body = (menu(news, "../", item["categories"][0]) + f'<article><small class="tag">{esc(item["categories"][0])}</small><h1>{title}</h1>'
             f'<p class="meta">Written By: <b>Panthalassa Team</b></p>'
             f'<p class="meta">Published : {published_at(item)} | Source: Panthalassa News</p>'
             f'<p class="lead">{text}</p>{picture}'
@@ -341,7 +353,7 @@ def biographies(files=8):
     return sorted(found.values(), key=lambda b: b["date"], reverse=True)
 
 
-def biography_page(bios):
+def biography_page(bios, news=()):
     esc = html.escape
     cards = ""
     for bio in bios:
@@ -355,7 +367,7 @@ def biography_page(bios):
             '<meta name="robots" content="index, follow, max-image-preview:large">')
     header = (f'<a class="logo" href="./">Anaya Media</a>'
               '<input id="search" type="search" placeholder="नाम खोजें" aria-label="Naam khojein">')
-    body = (f'<h1>Biography</h1><p>{summary}</p><div class="cards">{cards}</div>'
+    body = (menu(news, "./", "biography") + f'<h1>Biography</h1><p>{summary}</p><div class="cards">{cards}</div>'
             '<p id="none" hidden>Koi naam nahi mila.</p>')
     return layout(title, head, header, body)
 
@@ -537,7 +549,7 @@ if __name__ == "__main__":
     bios = biographies()
     print("Biographies", len(bios))
     with open("public/biography.html", "w", encoding="utf-8") as f:
-        f.write(biography_page(bios))
+        f.write(biography_page(bios, news))
     with open("public/biography.json", "w", encoding="utf-8") as f:
         json.dump(bios, f, ensure_ascii=False)
     os.makedirs("public/n", exist_ok=True)
