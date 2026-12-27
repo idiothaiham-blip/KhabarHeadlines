@@ -124,6 +124,14 @@ def crumbs(url, *steps):
         for n, (name, link) in enumerate(steps, 1)]}
 
 
+def account_meta():
+    """Verification tag of the service account, written by site_verify.py before the build."""
+    if not os.path.exists("verify_meta.txt"):
+        return ""
+    with open("verify_meta.txt", encoding="utf-8") as f:
+        return f.read().strip()
+
+
 def home_schema(news):
     page = {"@type": "CollectionPage", "url": BASE,
             "name": "Anaya Media: आज की ताज़ा खबरें",
@@ -185,6 +193,7 @@ def render(news, shown=100):
     buttons = "".join(f'<button type="button" data-cat="{esc(c)}">{esc(c)}</button>'
                       for c in dict.fromkeys(i["categories"][0] for i in news))
     head = ('<meta name="google-site-verification" content="3FpLwGGQkCwTyadw36JbuolYVeLEg1smlzgbrBzkKkQ" />'
+            + account_meta() +
             '<meta name="description" content="आज की ताज़ा खबरें। पूरी खबर Panthalassa News पर पढ़ें।">'
             f'<link rel="canonical" href="{BASE}">'
             '<meta name="robots" content="index, follow, max-image-preview:large">'
