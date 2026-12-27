@@ -26,7 +26,7 @@ nav button.on{background:var(--main);color:#fff;border-color:var(--main)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;content-visibility:auto;contain-intrinsic-size:auto 340px}
 .card img{width:100%;aspect-ratio:16/9;object-fit:cover}
 .card div{padding:12px 14px}
-.card h2{font-size:18px;line-height:1.45;margin:4px 0}
+.card h2,.card h3{font-size:18px;line-height:1.45;margin:4px 0}
 small{color:var(--mut)}.tag{color:var(--main);font-weight:700}
 body.dark .tag{color:#8cc4ff}
 article{max-width:720px;margin:20px auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
@@ -199,26 +199,50 @@ def render(news, shown=100):
     return layout("Anaya Media: आज की ताज़ा खबरें", head, header, body)
 
 
-def preview(item):
+def related(item, news, count=6):
+    """Other articles for the foot of a page: same category first, then the newest."""
+    others = [i for i in news if i["link"] != item["link"]]
+    others.sort(key=lambda i: i["categories"][0] != item["categories"][0])  # stable: stays newest first
+    cards = ""
+    for other in others[:count]:
+        esc = html.escape
+        date, image = details(other)
+        picture = f'<img src="{esc(image)}" alt="{esc(other["title"])}" loading="lazy">' if image else ""
+        cards += (f'<a class="card" href="{slug(other)}.html">{picture}<div>'
+                  f'<small class="tag">{esc(other["categories"][0])}</small>'
+                  f'<h3>{esc(other["title"])}</h3><small>{date}</small></div></a>')
+    return f'<section><h2>और खबरें पढ़ें</h2><div class="cards">{cards}</div></section>' if cards else ""
+
+
+def preview(item, news=()):
     esc = html.escape
     date, image = details(item)
     title, text, link = esc(item["title"]), esc(excerpt(item)), esc(item["link"])
-    picture = f'<img src="{esc(image)}" alt="">' if image else ""
-    # canonical points to the original, so these short pages don't compete with it
-    head = f'<link rel="canonical" href="{link}"><meta name="description" content="{text}">' + article_schema(item)
+    picture = f'<img src="{esc(image)}" alt="{title}">' if image else ""
+    url = f"{BASE}n/{slug(item)}.html"
+    summary = esc(excerpt(item, 160)) or title
+    social = f'<meta property="og:image" content="{esc(image)}">' if image else ""
+    head = (f'<link rel="canonical" href="{url}"><meta name="description" content="{summary}">'
+            '<meta name="robots" content="index, follow, max-image-preview:large">'
+            '<meta property="og:type" content="article"><meta property="og:site_name" content="Anaya Media">'
+            f'<meta property="og:title" content="{title}"><meta property="og:description" content="{summary}">'
+            f'<meta property="og:url" content="{url}">{social}'
+            '<meta name="twitter:card" content="summary_large_image">') + article_schema(item)
+    text = esc(excerpt(item, 300))
     header = f'<a class="logo" href="../" {NEW}>Anaya Media</a>'
     body = (f'<article><small class="tag">{esc(item["categories"][0])}</small><h1>{title}</h1>'
             f'<small>{date} | Source: Panthalassa News</small>{picture}<p>{text}</p>'
-            f'<a class="read" href="{link}" {NEW}>पूरी खबर पढ़ें</a></article>')
-    return layout(item["title"], head, header, body)
+            f'<a class="read" href="{link}" {NEW}>पूरी खबर पढ़ें</a></article>' + related(item, news))
+    return layout(item["title"] + " | Anaya Media", head, header, body)
 
 
 def sitemap_xml(news):
-    """Only the home page: the preview pages name Panthalassa News as canonical, so they are left out."""
-    day = news[0]["pubDate"][:10]
+    """Home page and every article page."""
+    pages = [(BASE, news[0]["pubDate"][:10])] + [(f"{BASE}n/{slug(i)}.html", i["pubDate"][:10]) for i in news]
     return ('<?xml version="1.0" encoding="UTF-8"?>'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-            f'<url><loc>{BASE}</loc><lastmod>{day}</lastmod></url></urlset>')
+            + "".join(f"<url><loc>{url}</loc><lastmod>{day}</lastmod></url>" for url, day in pages)
+            + '</urlset>')
 
 
 def news_sitemap_xml(news, now=None):
@@ -418,7 +442,7 @@ if __name__ == "__main__":
     os.makedirs("public/n", exist_ok=True)
     for item in news:
         with open(f"public/n/{slug(item)}.html", "w", encoding="utf-8") as f:
-            f.write(preview(item))
+            f.write(preview(item, news))
     with open("public/sitemap.xml", "w", encoding="utf-8") as f:
         f.write(sitemap_xml(news))
     with open("public/news-sitemap.xml", "w", encoding="utf-8") as f:
