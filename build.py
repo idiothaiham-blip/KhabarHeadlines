@@ -22,7 +22,7 @@ input,button{font:inherit;color:var(--fg);background:var(--card);border:1px soli
 button{cursor:pointer}
 nav{display:flex;gap:8px;overflow-x:auto;white-space:nowrap;padding:14px 0}
 nav .navlink{border:1px solid var(--line);border-radius:6px;padding:7px 12px;background:var(--card);font-weight:700}
-.bio img{object-position:top}
+.bio img{aspect-ratio:auto;height:auto}
 nav button.on{background:var(--main);color:#fff;border-color:var(--main)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;content-visibility:auto;contain-intrinsic-size:auto 340px}
