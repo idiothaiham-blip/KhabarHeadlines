@@ -1,4 +1,4 @@
-import hashlib, html, json, os, re, urllib.error, urllib.parse, urllib.request
+import hashlib, html, json, os, re, shutil, urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -34,6 +34,7 @@ article img{width:100%;border-radius:8px}
 article h1{font-size:clamp(21px,5.2vw,30px);line-height:1.4;margin:6px 0 10px}
 .meta{color:var(--mut);font-size:14px;margin:2px 0}.meta b{color:var(--main)}body.dark .meta b{color:#8cc4ff}
 .lead{font-size:18px;line-height:1.65;color:var(--mut);margin:12px 0 16px}
+.ad{display:block;margin-top:18px;text-align:center}.ad img{display:block;width:100%;height:auto;margin-top:4px}
 figure{margin:0 0 16px}figure img{display:block}figcaption{color:var(--mut);font-size:13px;line-height:1.5;padding:6px 2px 0}
 .read{display:inline-block;background:var(--main);color:#fff;padding:12px 20px;border-radius:6px;font-weight:700}
 footer{text-align:center;color:var(--mut);padding:28px 14px}footer a{text-decoration:underline}
@@ -212,6 +213,12 @@ def render(news, shown=100):
     return layout("Anaya Media: आज की ताज़ा खबरें", head, header, body)
 
 
+CHANNEL = "https://whatsapp.com/channel/0029VaoVHaO7DAX2iicbRT00"
+BANNER = (f'<a class="ad" href="{CHANNEL}" {NEW}><small>विज्ञापन</small>'
+          '<img src="../whatsapp-banner.jpg" width="728" height="90" loading="lazy" '
+          'alt="Panthalassa News का WhatsApp Channel फॉलो करें"></a>')
+
+
 def related(item, news, count=4):
     """Other articles for the foot of a page: same category first, then the newest."""
     others = [i for i in news if i["link"] != item["link"]]
@@ -258,7 +265,7 @@ def preview(item, news=()):
             f'<p class="meta">Written By: <b>Panthalassa Team</b></p>'
             f'<p class="meta">Published : {published_at(item)} | Source: Panthalassa News</p>'
             f'<p class="lead">{text}</p>{picture}'
-            f'<a class="read" href="{link}" {NEW}>पूरी खबर पढ़ें</a></article>' + related(item, news))
+            f'<a class="read" href="{link}" {NEW}>पूरी खबर पढ़ें</a>{BANNER}</article>' + related(item, news))
     return layout(item["title"] + " | Anaya Media", head, header, body)
 
 
@@ -477,6 +484,7 @@ if __name__ == "__main__":
     os.makedirs("public", exist_ok=True)
     with open("public/index.html", "w", encoding="utf-8") as f:
         f.write(page)
+    shutil.copy("assets/whatsapp-banner.jpg", "public/whatsapp-banner.jpg")
     os.makedirs("public/n", exist_ok=True)
     for item in news:
         with open(f"public/n/{slug(item)}.html", "w", encoding="utf-8") as f:
