@@ -20,6 +20,8 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Install Google auth
         continue-on-error: true
         run: pip install "google-auth>=2,<3" "requests>=2,<3"

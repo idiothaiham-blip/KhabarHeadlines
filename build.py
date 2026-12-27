@@ -1,4 +1,4 @@
-import hashlib, html, json, os, re, shutil, urllib.error, urllib.parse, urllib.request
+import hashlib, html, json, os, re, shutil, subprocess, urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -113,6 +113,37 @@ SOURCE_ORG = {
                      "email": "info@panthalassa.in", "telephone": "+91-9898369388"}}
 
 
+def own_articles(folder="articles"):
+    """Own articles: one .md file each. Title first, optional श्रेणी: / फोटो: lines, a blank line, then the text."""
+    out = []
+    if not os.path.isdir(folder):
+        return out
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith(".md") or name == "README.md":
+            continue
+        path = os.path.join(folder, name)
+        with open(path, encoding="utf-8-sig") as f:
+            head, _, text = f.read().replace("\r\n", "\n").strip().partition("\n\n")
+        lines = head.split("\n")
+        title = lines[0].lstrip("# ").strip()
+        extra = dict((k.strip(), v.strip()) for k, _, v in (x.partition(":") for x in lines[1:]))
+        text = text.strip()
+        if not title or not text:
+            print("Skipped own article (title or text missing)", path)
+            continue
+        # the date the file was first added; a file not committed yet counts as now
+        added = subprocess.run(["git", "log", "--diff-filter=A", "--format=%aI", "--", path],
+                               capture_output=True, text=True).stdout.split()
+        date = datetime.fromisoformat(added[0]) if added else datetime.now(IST)
+        image = extra.get("फोटो", "")
+        out.append({"own": True, "link": BASE + "own/" + urllib.parse.quote(name), "title": title,
+                    "pubDate": date.astimezone(IST).isoformat(timespec="seconds"),
+                    "thumbnail": image if image.startswith("https://") else "",
+                    "description": " ".join(html.escape(text).split()), "text": text,
+                    "categories": [extra.get("श्रेणी") or "लेख"]})
+    return out
+
+
 def json_ld(*nodes):
     """One script per schema, so validators list each type separately."""
     out = ""
@@ -163,11 +194,16 @@ def article_schema(item):
                "publisher": ME, "sourceOrganization": SOURCE_REF}
     if image:
         article["image"] = [image]
+    if item.get("own"):
+        article.update(author=ME, sourceOrganization=ME)
+        del article["isBasedOn"]
     trail = crumbs(url, ("Home", BASE), (category, BASE + "?cat=" + urllib.parse.quote(category)), (title, url))
     author = article["author"]
     profile = {"@type": "ProfilePage", "mainEntity": author,
                "hasPart": {"@type": "Article", "headline": title, "url": url,
                            "datePublished": item["pubDate"], "author": author}}
+    if item.get("own"):
+        return json_ld(page, article, trail, SITE_NODE)
     return json_ld(page, SOURCE_ORG, article, trail, profile, SITE_NODE)
 
 
@@ -268,7 +304,8 @@ def preview(item, news=()):
     summary = esc(excerpt(item, 160)) or title
     social = f'<meta property="og:image" content="{esc(image)}">' if image else ""
     # canonical points to the original, so these short pages don't compete with it
-    head = (f'<link rel="canonical" href="{link}"><meta name="description" content="{summary}">'
+    own = item.get("own")
+    head = (f'<link rel="canonical" href="{url if own else link}"><meta name="description" content="{summary}">'
             '<meta name="robots" content="index, follow, max-image-preview:large">'
             '<meta property="og:type" content="article"><meta property="og:site_name" content="Anaya Media">'
             f'<meta property="og:title" content="{title}"><meta property="og:description" content="{summary}">'
@@ -276,6 +313,15 @@ def preview(item, news=()):
             '<meta name="twitter:card" content="summary_large_image">') + article_schema(item)
     text = esc(excerpt(item, 300))
     header = f'<a class="logo" href="../" {NEW}>Anaya Media</a>'
+    if own:
+        paragraphs = "".join(f"<p>{esc(p).replace(chr(10), '<br>')}</p>"
+                             for p in re.split(r"\n\s*\n", item["text"]))
+        picture = f'<figure><img src="{esc(image)}" alt="{title}"></figure>' if image else ""
+        body = (menu(news, "../", item["categories"][0]) + f'<article><small class="tag">{esc(item["categories"][0])}</small>'
+                f'<h1>{title}</h1><p class="meta">Written By: <b>Anaya Media</b></p>'
+                f'<p class="meta">Published : {published_at(item)}</p>{picture}{paragraphs}{BANNER}</article>'
+                + related(item, news))
+        return layout(item["title"] + " | Anaya Media", head, header, body)
     body = (menu(news, "../", item["categories"][0]) + f'<article><small class="tag">{esc(item["categories"][0])}</small><h1>{title}</h1>'
             f'<p class="meta">Written By: <b>Panthalassa Team</b></p>'
             f'<p class="meta">Published : {published_at(item)} | Source: Panthalassa News</p>'
@@ -535,10 +581,14 @@ if __name__ == "__main__":
     sitemap = attempt(SITEMAP, from_sitemap)
     rss = attempt(FEED, from_rss)
     known = [i["link"].rstrip("/") for i in old + rss if i.get("description")]
-    news = merge(old, from_date_pages(known), sitemap, rss)
+    # own articles are read from the folder every time, so a deleted file disappears
+    news = merge([i for i in old if not i.get("own")], from_date_pages(known), sitemap, rss)
     print("Total", len(news))
     add_text(news)
     print("Without text", sum(not i.get("description") for i in news))
+    own = own_articles()
+    print("Own articles", len(own))
+    news = sorted(own + news, key=lambda i: datetime.fromisoformat(i["pubDate"].replace("Z", "+00:00")).replace(tzinfo=None), reverse=True)
     page = render(news)
     with open("new_urls.json", "w", encoding="utf-8") as f:
         json.dump(new_urls(old, news, os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"), f)
