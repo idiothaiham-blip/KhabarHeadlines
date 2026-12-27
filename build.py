@@ -21,6 +21,8 @@ body.dark .logo{color:#8cc4ff}
 input,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 12px}
 button{cursor:pointer}
 nav{display:flex;gap:8px;overflow-x:auto;white-space:nowrap;padding:14px 0}
+nav .navlink{border:1px solid var(--line);border-radius:6px;padding:7px 12px;background:var(--card);font-weight:700}
+.bio img{object-position:top}
 nav button.on{background:var(--main);color:#fff;border-color:var(--main)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;content-visibility:auto;contain-intrinsic-size:auto 340px}
@@ -206,7 +208,7 @@ def render(news, shown=100):
               '<input id="search" type="search" placeholder="खबर खोजें" aria-label="Khabar khojein">')
     body = ('<p>Anaya Media पर देश, बिहार, झारखंड, क्राइम, नौकरी, शिक्षा और मनोरंजन की ताज़ा सुर्खियां एक जगह पढ़ें। '
             'हर खबर का छोटा सार यहां है और पूरी खबर Panthalassa News पर।</p>'
-            f'<nav><button type="button" class="on" data-cat="">सभी</button>{buttons}</nav>'
+            f'<nav><button type="button" class="on" data-cat="">सभी</button><a class="navlink" href="biography.html">Biography</a>{buttons}</nav>'
             f'<div class="cards">{"".join(cards)}</div><p id="none" hidden>Koi khabar nahi mili.</p>'
             f'<p>ज़रूर पढ़ें: <a href="{HOME}technology/whatsapp-username-feature-update-no-phone-number-chat" {NEW}>'
             '<u>WhatsApp Username Feature: अब नंबर शेयर किए बिना करें चैट</u></a></p>')
@@ -271,7 +273,7 @@ def preview(item, news=()):
 
 def sitemap_xml(news):
     """Home page and every article page."""
-    pages = [(BASE, news[0]["pubDate"][:10])] + [(f"{BASE}n/{slug(i)}.html", i["pubDate"][:10]) for i in news]
+    pages = [(BASE, news[0]["pubDate"][:10]), (BASE + "biography.html", news[0]["pubDate"][:10])] + [(f"{BASE}n/{slug(i)}.html", i["pubDate"][:10]) for i in news]
     return ('<?xml version="1.0" encoding="UTF-8"?>'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
             + "".join(f"<url><loc>{url}</loc><lastmod>{day}</lastmod></url>" for url, day in pages)
@@ -309,6 +311,52 @@ def new_urls(old, news, manual=False, limit=20):
         seen = {i["link"] for i in old}
         picked = [i for i in news if i["link"] not in seen][:limit]
     return [f"{BASE}n/{slug(i)}.html" for i in picked]
+
+
+def from_bio_sitemap(xml):
+    """Biography links with photo. The sitemap has no names, so the name comes from the address."""
+    out = []
+    for url in ET.fromstring(xml).findall("s:url", NS):
+        link = url.findtext("s:loc", "", NS).strip()
+        if not link.startswith(SITE + "celeb/"):
+            continue
+        name = link.rstrip("/").rsplit("/", 1)[1].replace("-", " ").title()
+        image = url.findtext("i:image/i:loc", "", NS).strip()
+        out.append({"link": link, "name": name, "image": image if image.startswith("https://") else "",
+                    "date": url.findtext("s:lastmod", "", NS).strip()})
+    return out
+
+
+def biographies(files=8):
+    """All biography sitemaps, newest first. Saved ones are kept, so a failed fetch loses nothing."""
+    try:
+        found = {b["link"]: b for b in json.loads(get(BASE + "biography.json"))}
+    except Exception as error:
+        print("No saved biographies", error)
+        found = {}
+    for number in range(1, files + 1):  # later files appear on their own as the site grows
+        for bio in attempt(f"{SITE}sitemap-biography-{number}.xml", from_bio_sitemap):
+            found[bio["link"]] = bio
+    return sorted(found.values(), key=lambda b: b["date"], reverse=True)
+
+
+def biography_page(bios):
+    esc = html.escape
+    cards = ""
+    for bio in bios:
+        picture = (f'<img src="{esc(bio["image"])}" alt="{esc(bio["name"])}" loading="lazy" decoding="async">'
+                   if bio["image"] else "")
+        cards += f'<a class="card bio" href="{esc(bio["link"])}" {NEW}>{picture}<div><h2>{esc(bio["name"])}</h2></div></a>'
+    url = BASE + "biography.html"
+    title = "Biography: फिल्मी और चर्चित हस्तियों की जीवनी | Anaya Media"
+    summary = "फिल्म, संगीत और सोशल मीडिया से जुड़ी चर्चित हस्तियों की biography। पूरी जानकारी Panthalassa News पर।"
+    head = (f'<link rel="canonical" href="{url}"><meta name="description" content="{summary}">'
+            '<meta name="robots" content="index, follow, max-image-preview:large">')
+    header = (f'<a class="logo" href="./">Anaya Media</a>'
+              '<input id="search" type="search" placeholder="नाम खोजें" aria-label="Naam khojein">')
+    body = (f'<h1>Biography</h1><p>{summary}</p><div class="cards">{cards}</div>'
+            '<p id="none" hidden>Koi naam nahi mila.</p>')
+    return layout(title, head, header, body)
 
 
 def add_text(news, limit=80):
@@ -485,6 +533,12 @@ if __name__ == "__main__":
     with open("public/index.html", "w", encoding="utf-8") as f:
         f.write(page)
     shutil.copy("assets/whatsapp-banner.jpg", "public/whatsapp-banner.jpg")
+    bios = biographies()
+    print("Biographies", len(bios))
+    with open("public/biography.html", "w", encoding="utf-8") as f:
+        f.write(biography_page(bios))
+    with open("public/biography.json", "w", encoding="utf-8") as f:
+        json.dump(bios, f, ensure_ascii=False)
     os.makedirs("public/n", exist_ok=True)
     for item in news:
         with open(f"public/n/{slug(item)}.html", "w", encoding="utf-8") as f:
