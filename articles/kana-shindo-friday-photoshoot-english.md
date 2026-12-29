@@ -1,6 +1,6 @@
 Who Is Kana Shindo? Tokyo Councillor's FRIDAY Photoshoot Sparks Debate
 श्रेणी: विदेश
-फोटो: https://raw.githubusercontent.com/idiothaiham-blip/KhabarHeadlines/main/assets/kana-shindo-thumbnail-en.png
+फोटो: https://raw.githubusercontent.com/idiothaiham-blip/KhabarHeadlines/main/assets/kana-shindo-assembly.jpg
 lang: en
 description: Kana Shindo, a Minato Ward councillor in Tokyo, says her FRIDAY magazine photoshoot is meant to draw people to local politics. Reactions are divided.
 keywords: Kana Shindo, Japanese politician photoshoot, Minato Ward councillor, FRIDAY magazine, Who is Kana Shindo, Yuzuka-hime, young voters Japan

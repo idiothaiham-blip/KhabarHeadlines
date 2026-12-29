@@ -1,6 +1,6 @@
 港区議・新藤加菜氏のFRIDAYグラビアが海外でも話題　「若者に政治へ関心を」
 श्रेणी: विदेश
-फोटो: https://raw.githubusercontent.com/idiothaiham-blip/KhabarHeadlines/main/assets/kana-shindo-thumbnail.png
+फोटो: https://raw.githubusercontent.com/idiothaiham-blip/KhabarHeadlines/main/assets/kana-shindo-assembly.jpg
 lang: ja
 description: 港区議の新藤加菜氏（33）が『FRIDAY』のグラビアに登場し、海外でも話題に。出演の理由、経歴、賛否の声をまとめました。
 keywords: 新藤加菜, 港区議, FRIDAY グラビア, 新藤加菜 経歴, ゆづか姫, 港区議会議員, 若者の政治参加
