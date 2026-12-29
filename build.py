@@ -145,7 +145,10 @@ def own_articles(folder="articles"):
                     "pubDate": date.astimezone(IST).isoformat(timespec="seconds"),
                     "thumbnail": image if image.startswith("https://") else "",
                     "description": " ".join(html.escape(MDLINK.sub(r"\1", text)).split()), "text": text,
-                    "categories": [extra.get("श्रेणी") or "लेख"]})
+                    "categories": [extra.get("श्रेणी") or "लेख"],
+                    # optional lines for articles in another language and for search engines
+                    "lang": extra.get("lang", ""), "keywords": extra.get("keywords", ""),
+                    "about": extra.get("about", ""), "summary": extra.get("description", "")})
     return out
 
 
@@ -156,6 +159,8 @@ def linked(text):
 def block(text):
     """One part of an own article: "## heading", a | table | (first row is the header) or a paragraph."""
     lines = text.strip().split("\n")
+    if lines[0].startswith("### "):
+        return "<h3>" + linked(lines[0][4:]) + "</h3>" + (block("\n".join(lines[1:])) if lines[1:] else "")
     if len(lines) == 1 and lines[0].startswith("## "):
         return "<h2>" + linked(lines[0][3:]) + "</h2>"
     if all(x.startswith("|") and x.endswith("|") for x in lines):
@@ -222,6 +227,14 @@ def article_schema(item):
     if item.get("own"):
         article.update(author=ME, sourceOrganization=ME)
         del article["isBasedOn"]
+        if item.get("lang"):
+            page["inLanguage"] = article["inLanguage"] = item["lang"]
+        if item.get("summary"):
+            page["description"] = article["description"] = item["summary"]
+        if item.get("keywords"):
+            article["keywords"] = item["keywords"]
+        if item.get("about"):
+            article["about"] = [{"@type": "Thing", "name": n.strip()} for n in item["about"].split(",")]
     trail = crumbs(url, ("Home", BASE), (category, BASE + "?cat=" + urllib.parse.quote(category)), (title, url))
     author = article["author"]
     profile = {"@type": "ProfilePage", "mainEntity": author,
@@ -232,8 +245,8 @@ def article_schema(item):
     return json_ld(page, SOURCE_ORG, article, trail, profile, SITE_NODE)
 
 
-def layout(title, head, header, body):
-    return ('<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8">'
+def layout(title, head, header, body, lang="hi"):
+    return (f'<!DOCTYPE html><html lang="{html.escape(lang)}"><head><meta charset="UTF-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
             f'<title>{html.escape(title)}</title>{head}<style>{CSS}</style></head><body>'
             f'<header><div class="wrap">{header}<button id="dark" type="button" aria-label="Dark mode">&#9790;</button></div></header>'
@@ -326,7 +339,7 @@ def preview(item, news=()):
     picture = (f'<figure><img src="{esc(image)}" alt="{title}">'
                f'<figcaption>{title} (फोटो: Panthalassa News)</figcaption></figure>') if image else ""
     url = f"{BASE}n/{slug(item)}.html"
-    summary = esc(excerpt(item, 160)) or title
+    summary = esc(item.get("summary") or excerpt(item, 160)) or title
     social = f'<meta property="og:image" content="{esc(image)}">' if image else ""
     # canonical points to the original, so these short pages don't compete with it
     own = item.get("own")
@@ -345,7 +358,7 @@ def preview(item, news=()):
                 f'<h1>{title}</h1><p class="meta">Written By: <b>Anaya Media</b></p>'
                 f'<p class="meta">Published : {published_at(item)}</p>{picture}{paragraphs}{BANNER}</article>'
                 + related(item, news))
-        return layout(item["title"] + " | Anaya Media", head, header, body)
+        return layout(item["title"] + " | Anaya Media", head, header, body, item.get("lang") or "hi")
     body = (menu(news, "../", item["categories"][0]) + f'<article><small class="tag">{esc(item["categories"][0])}</small><h1>{title}</h1>'
             f'<p class="meta">Written By: <b>Panthalassa Team</b></p>'
             f'<p class="meta">Published : {published_at(item)} | Source: Panthalassa News</p>'
@@ -377,7 +390,7 @@ def news_sitemap_xml(news, now=None):
         if now - date > timedelta(days=2):
             continue
         urls.append(f'<url><loc>{BASE}n/{slug(item)}.html</loc><news:news>'
-                    '<news:publication><news:name>Anaya Media</news:name><news:language>hi</news:language></news:publication>'
+                    '<news:publication><news:name>Anaya Media</news:name><news:language>{html.escape(item.get("lang") or "hi")}</news:language></news:publication>'
                     f'<news:publication_date>{date.isoformat(timespec="seconds")}</news:publication_date>'
                     f'<news:title>{html.escape(item["title"])}</news:title></news:news></url>')
     return ('<?xml version="1.0" encoding="UTF-8"?>'
