@@ -35,6 +35,8 @@ body.dark .tag{color:#8cc4ff}
 article{max-width:720px;margin:20px auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
 article img{width:100%;border-radius:8px}
 article h1{font-size:clamp(21px,5.2vw,30px);line-height:1.4;margin:6px 0 10px}
+article h2{font-size:21px;line-height:1.4;margin:24px 0 8px;color:var(--main)}body.dark article h2{color:#8cc4ff}
+.table{overflow-x:auto;margin:10px 0 16px}table{width:100%;border-collapse:collapse;font-size:15px}th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}th{background:var(--main);color:#fff}
 .meta{color:var(--mut);font-size:14px;margin:2px 0}.meta b{color:var(--main)}body.dark .meta b{color:#8cc4ff}
 .lead{font-size:18px;line-height:1.65;color:var(--mut);margin:12px 0 16px}
 .ad{display:block;margin-top:18px;text-align:center}.ad img{display:block;width:100%;height:auto;margin-top:4px}
@@ -145,6 +147,26 @@ def own_articles(folder="articles"):
                     "description": " ".join(html.escape(MDLINK.sub(r"\1", text)).split()), "text": text,
                     "categories": [extra.get("श्रेणी") or "लेख"]})
     return out
+
+
+def linked(text):
+    return MDLINK.sub(r'<a href="\2" target="_blank" rel="noopener"><u>\1</u></a>', html.escape(text))
+
+
+def block(text):
+    """One part of an own article: "## heading", a | table | (first row is the header) or a paragraph."""
+    lines = text.strip().split("\n")
+    if len(lines) == 1 and lines[0].startswith("## "):
+        return "<h2>" + linked(lines[0][3:]) + "</h2>"
+    if all(x.startswith("|") and x.endswith("|") for x in lines):
+        rows = [[c.strip() for c in x[1:-1].split("|")] for x in lines]
+        rows = [r for r in rows if not all(c and set(c) <= set("-: ") for c in r)]
+        out = ""
+        for number, row in enumerate(rows):
+            tag = "th" if number == 0 else "td"
+            out += "<tr>" + "".join(f"<{tag}>{linked(c)}</{tag}>" for c in row) + "</tr>"
+        return f'<div class="table"><table>{out}</table></div>'
+    return "<p>" + linked(text).replace(chr(10), "<br>") + "</p>"
 
 
 def json_ld(*nodes):
@@ -317,9 +339,7 @@ def preview(item, news=()):
     text = esc(excerpt(item, 300))
     header = f'<a class="logo" href="../" {NEW}>Anaya Media</a>'
     if own:
-        paragraphs = "".join("<p>" + MDLINK.sub(r'<a href="\2" target="_blank" rel="noopener"><u>\1</u></a>',
-                                                esc(p)).replace(chr(10), "<br>") + "</p>"
-                             for p in re.split(r"\n\s*\n", item["text"]))
+        paragraphs = "".join(block(p) for p in re.split(r"\n\s*\n", item["text"]))
         picture = f'<figure><img src="{esc(image)}" alt="{title}"></figure>' if image else ""
         body = (menu(news, "../", item["categories"][0]) + f'<article><small class="tag">{esc(item["categories"][0])}</small>'
                 f'<h1>{title}</h1><p class="meta">Written By: <b>Anaya Media</b></p>'
