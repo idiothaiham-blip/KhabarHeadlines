@@ -46,6 +46,4 @@ Police reported recovering about 400 g of ganja, 27 bottles of cough syrup, 60 n
 ### Has the accused been convicted?
 No. He has been arrested on allegations, and guilt can only be decided by a court.
 
-Source: Reports by [Lagatar](https://lagatar.in/baghbera-drug-racket-youth-held-with-ganja-cough-syrup-tablets) and [Ranchi Express](https://ranchiexpress.com/jharkhand/ranchi/drug-trafficking-racket-uncovered-in-bagbera-cannabis-cough-syrup-and-narcotic-pills-seized).
-
 Tags: Baghbera, Jamshedpur News, Drug Bust, Ganja Seized, Codeine Cough Syrup, Jharkhand Crime
