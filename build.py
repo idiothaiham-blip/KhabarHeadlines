@@ -81,7 +81,7 @@ document.getElementById("dark").onclick = function () { document.body.classList.
 
 
 def slug(item):
-    return hashlib.sha1(item["link"].encode()).hexdigest()[:12]
+    return item.get("slug") or hashlib.sha1(item["link"].encode()).hexdigest()[:12]
 
 
 def details(item):
@@ -147,6 +147,7 @@ def own_articles(folder="articles"):
                     "description": " ".join(html.escape(MDLINK.sub(r"\1", text)).split()), "text": text,
                     "categories": [extra.get("श्रेणी") or "लेख"],
                     # optional lines for articles in another language and for search engines
+                    "slug": re.sub(r"[^a-z0-9-]", "", extra.get("slug", "").lower()),
                     "lang": extra.get("lang", ""), "keywords": extra.get("keywords", ""),
                     "about": extra.get("about", ""), "summary": extra.get("description", "")})
     return out
