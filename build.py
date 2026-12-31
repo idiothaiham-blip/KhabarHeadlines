@@ -41,6 +41,10 @@ article h2{font-size:21px;line-height:1.4;margin:24px 0 8px;color:var(--main)}bo
 .lead{font-size:18px;line-height:1.65;color:var(--mut);margin:12px 0 16px}
 .ad{display:block;margin-top:18px;text-align:center}.ad img{display:block;width:100%;height:auto;margin-top:4px}
 figure{margin:0 0 16px}figure img{display:block}figcaption{color:var(--mut);font-size:13px;line-height:1.5;padding:6px 2px 0}
+.quiz{margin:18px 0}.quiz p{margin:0 0 8px;font-weight:700}
+.opt{display:block;width:100%;text-align:left;margin:6px 0}
+body .opt.right{background:#1b7f3b;border-color:#1b7f3b;color:#fff}body .opt.wrong{background:#c62828;border-color:#c62828;color:#fff}
+.score{position:sticky;bottom:8px;background:var(--main);color:#fff;border-radius:6px;padding:8px 12px;font-weight:700;text-align:center}
 .read{display:inline-block;background:var(--main);color:#fff;padding:12px 20px;border-radius:6px;font-weight:700}
 footer{text-align:center;color:var(--mut);padding:28px 14px}footer a{text-decoration:underline}
 '''
@@ -74,6 +78,23 @@ SCRIPT = '''
       buttons.forEach(function (x) { x.classList.toggle("on", x === b); });
       show();
     };
+  });
+})();
+(function () {
+  var quiz = document.querySelectorAll(".quiz"), score = document.getElementById("score"), done = 0, right = 0;
+  quiz.forEach(function (q) {
+    var options = q.querySelectorAll(".opt");
+    options.forEach(function (o) {
+      o.onclick = function () {
+        if (q.dataset.done) return;
+        q.dataset.done = "1";
+        done++;
+        if (o.dataset.ok) right++;
+        else o.classList.add("wrong");
+        options.forEach(function (x) { if (x.dataset.ok) x.classList.add("right"); });
+        score.textContent = "Score: " + right + " / " + done + " (Total questions: " + quiz.length + ")";
+      };
+    });
   });
 })();
 document.getElementById("dark").onclick = function () { document.body.classList.toggle("dark"); };
@@ -164,6 +185,10 @@ def block(text):
         return "<h3>" + linked(lines[0][4:]) + "</h3>" + (block("\n".join(lines[1:])) if lines[1:] else "")
     if len(lines) == 1 and lines[0].startswith("## "):
         return "<h2>" + linked(lines[0][3:]) + "</h2>"
+    if lines[0].startswith("? "):  # quiz question: "- " is a wrong option, "+ " the right one
+        options = "".join(f'<button type="button" class="opt"{" data-ok=\"1\"" if x.startswith("+ ") else ""}>'
+                          f'{chr(65 + n)}. {html.escape(x[2:])}</button>' for n, x in enumerate(lines[1:]))
+        return f'<div class="quiz"><p>{html.escape(lines[0][2:])}</p>{options}</div>'
     if all(x.startswith("|") and x.endswith("|") for x in lines):
         rows = [[c.strip() for c in x[1:-1].split("|")] for x in lines]
         rows = [r for r in rows if not all(c and set(c) <= set("-: ") for c in r)]
@@ -355,6 +380,8 @@ def preview(item, news=()):
     if own:
         paragraphs = "".join(block(p) for p in re.split(r"\n\s*\n", item["text"]))
         picture = f'<figure><img src="{esc(image)}" alt="{title}"></figure>' if image else ""
+        if 'class="quiz"' in paragraphs:
+            paragraphs += '<div class="score" id="score">Tap an option to check your answer</div>'
         body = (menu(news, "../", item["categories"][0]) + f'<article><small class="tag">{esc(item["categories"][0])}</small>'
                 f'<h1>{title}</h1><p class="meta">Written By: <b>Anaya Media</b></p>'
                 f'<p class="meta">Published : {published_at(item)}</p>{picture}{paragraphs}{BANNER}</article>'
