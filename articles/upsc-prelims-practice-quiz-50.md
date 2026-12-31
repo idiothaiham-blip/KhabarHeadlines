@@ -1,6 +1,6 @@
 UPSC Prelims 2027 Practice Quiz: 50 MCQ Questions With Answers
 श्रेणी: शिक्षा
-फोटो: https://raw.githubusercontent.com/idiothaiham-blip/KhabarHeadlines/main/assets/upsc-50-mcq-quiz.png
+फोटो: https://raw.githubusercontent.com/idiothaiham-blip/KhabarHeadlines/main/assets/upsc-50-mcq-quiz-v2.png
 lang: en
 slug: upsc-prelims-2027-practice-quiz-50-mcq-with-answers
 description: Free UPSC Prelims 2027 practice quiz with 50 MCQs on Polity, History, Geography, Economy and Science. Tap an option to check your answer.
